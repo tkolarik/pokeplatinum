@@ -52,6 +52,12 @@ enum BattleControllerState {
     STATE_DONE
 };
 
+enum RecordedCommandFlag {
+    RECORDED_COMMAND_FLAG_ACTION = 0x1,
+    RECORDED_COMMAND_FLAG_MOVE = 0x2,
+    RECORDED_COMMAND_FLAG_TARGET = 0x4
+};
+
 typedef void (*BattleControlFunc)(BattleSystem *, BattleContext *);
 
 static void BattleControllerPlayer_InitBattleMons(BattleSystem *battleSys, BattleContext *battleCtx);
@@ -426,7 +432,7 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                 }
 
                 if (BattleContext_IOBufferVal(battleCtx, i) != PLAYER_INPUT_CANCEL) {
-                    battleCtx->recordedCommandFlags[i] |= 0x1; // TODO: Constant
+                    battleCtx->recordedCommandFlags[i] |= RECORDED_COMMAND_FLAG_ACTION;
                 }
 
                 switch (BattleContext_IOBufferVal(battleCtx, i)) {
@@ -527,7 +533,7 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                     battleCtx->moveSlot[i] = battleCtx->ioBuffer[i][0] - 1;
                     battleCtx->moveSelected[i] = battleCtx->battleMons[i].moves[battleCtx->moveSlot[i]];
                     battleCtx->curCommandState[i] = COMMAND_SELECTION_TARGET_SELECT_INIT;
-                    battleCtx->recordedCommandFlags[i] |= 0x2;
+                    battleCtx->recordedCommandFlags[i] |= RECORDED_COMMAND_FLAG_MOVE;
                 }
             }
             break;
@@ -549,7 +555,7 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                 battleCtx->battlerActions[i][1] = battleCtx->ioBuffer[i][0] - 1;
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_WAIT;
 
-                battleCtx->recordedCommandFlags[i] |= 0x4;
+                battleCtx->recordedCommandFlags[i] |= RECORDED_COMMAND_FLAG_TARGET;
             }
             break;
 
@@ -4826,19 +4832,19 @@ static void BattleSystem_RecordCommand(BattleSystem *battleSys, BattleContext *b
 
     for (battler = 0; battler < maxBattlers; battler++) {
         if (battleCtx->battlerActions[battler][0] != BATTLE_CONTROL_MOVE_END) {
-            if (battleCtx->recordedCommandFlags[battler] & 0x1) {
+            if (battleCtx->recordedCommandFlags[battler] & RECORDED_COMMAND_FLAG_ACTION) {
                 recordedAction = (battleCtx->battlerActions[battler][0] - BATTLE_CONTROL_FIGHT) + 1;
                 BattleSystem_Record(battleSys, battler, recordedAction);
             }
 
             switch (battleCtx->battlerActions[battler][0]) {
             case BATTLE_CONTROL_FIGHT:
-                if (battleCtx->recordedCommandFlags[battler] & 0x2) {
+                if (battleCtx->recordedCommandFlags[battler] & RECORDED_COMMAND_FLAG_MOVE) {
                     recordedAction = battleCtx->battlerActions[battler][2];
                     BattleSystem_Record(battleSys, battler, recordedAction);
                 }
 
-                if (battleCtx->recordedCommandFlags[battler] & 0x4) {
+                if (battleCtx->recordedCommandFlags[battler] & RECORDED_COMMAND_FLAG_TARGET) {
                     recordedAction = battleCtx->battlerActions[battler][1] + 1;
                     BattleSystem_Record(battleSys, battler, recordedAction);
                 }
